@@ -12,6 +12,7 @@ transcriber/            Transcriber, browser edition (index.html, app.js, stt-wo
 test/check.mjs          headless smoke test (layout + all four exports)
 fuseyard/               Fuse Yard, 3D bomber game (three.js, one test level)
 zombieland/             Zombie Land, third-person island survival (three.js, intro build)
+granny/                 Granny's House, third-person stealth horror (three.js, reuses the zombieland models)
 ```
 
 ## Publish (one time, 5 minutes)
