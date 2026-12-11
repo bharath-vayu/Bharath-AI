@@ -4,3 +4,5 @@
 - Soldier model and Walk / Run / Idle animations: Mixamo character from the three.js examples (MIT repo).
 - Zombie walk: the Soldier walk clip retargeted onto the zombie skeleton at load time.
 - Engine: three.js r160 (MIT).
+
+Costumes, wounds, crates, weapons, terrain, foliage and audio are procedural (generated in code, no extra assets).
