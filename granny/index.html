@@ -64,7 +64,7 @@
 <div id="note" class="modal"><div class="paper"><span id="noteT"></span><small>E / CLICK TO CLOSE</small></div></div>
 <div id="safe" class="modal"><div class="paper">SAFE<div class="d" id="dg"></div><button class="go" id="sgo">OPEN</button><small>ESC TO CLOSE</small></div></div>
 <div id="stick"><div id="knob"></div></div><div id="actB" class="tb">ACT</div><div id="runB" class="tb">RUN</div><div id="snB" class="tb">SNEAK</div>
-<div id="title" class="ov" style="display:flex"><h1>GRANNY'S HOUSE</h1><p>You woke up locked in. Granny walks the halls and hears everything. Find the three clues, crack the safe in the study, take the key and get out the front door.</p><button id="start" disabled>LOADING...</button><p class="keys" id="keysHelp">UP/DOWN (W/S) WALK FORWARD/BACK &middot; LEFT/RIGHT (A/D) TURN &middot; MOUSE LOOK &middot; E INTERACT / HIDE &middot; SHIFT RUN (LOUD) &middot; C SNEAK (QUIET) &middot; F FLASHLIGHT</p><p class="keys" style="font-size:12px!important">Character base: scanned model by patromes (CC BY 4.0). Animations: Mixamo via three.js examples.</p></div>
+<div id="title" class="ov" style="display:flex"><h1>GRANNY'S HOUSE</h1><p>You woke up locked in. Granny walks the halls and hears everything. Find the three clues, crack the safe in the study, take the key and get out the front door.</p><button id="start" disabled>LOADING...</button><p class="keys" id="keysHelp">UP/DOWN (W/S) WALK FORWARD/BACK &middot; LEFT/RIGHT (A/D) TURN &middot; MOUSE LOOK &middot; E INTERACT / HIDE &middot; SHIFT RUN (LOUD) &middot; C SNEAK (QUIET) &middot; F FLASHLIGHT</p><p class="keys" style="font-size:12px!important">Granny: scanned model by patromes (CC BY 4.0). Player: Ready Player Me avatar via three.js examples. Animations: Mixamo via three.js examples.</p></div>
 <div id="pause" class="ov"><h1 style="font-size:clamp(34px,8vh,70px)">PAUSED</h1><button id="resume">CONTINUE</button></div>
 <div id="dead" class="ov"><h1>CAUGHT</h1><p id="deadP">Granny found you.</p><button id="again">TRY AGAIN</button></div>
 <div id="win" class="ov"><h1 style="text-shadow:0 4px 0 #1b4a22,0 0 40px rgba(60,180,80,.35)">ESCAPED</h1><p id="winP"></p><button id="again2">PLAY AGAIN</button></div>
@@ -255,6 +255,13 @@ function armPose(t,kind,side,v,ph,tBind,tBindPos,out){
   const bd=tBindPos.get(child).clone().sub(tBindPos.get(t)).normalize();
   out.copy(tBind.get(t));out.premultiply(Q().setFromUnitVectors(bd,want));
 }
+function legPose(t,kind,side,s,sb,tBind,tBindPos,out){
+  const cn=kind==='Thigh'?'Calf':kind==='Calf'?'Foot':'ToeBase';let child=null;for(const c of t.children)if(c.name.startsWith('CC_Base_'+side+'_'+cn))child=c;
+  const sc=child&&sb.map[ZMAP[child.name]];if(!sc)return;
+  const want=sc.getWorldPosition(new THREE.Vector3()).sub(s.getWorldPosition(new THREE.Vector3())).normalize();
+  const bd=tBindPos.get(child).clone().sub(tBindPos.get(t)).normalize();
+  out.copy(tBind.get(t));out.premultiply(Q().setFromUnitVectors(bd,want));
+}
 function bakeZombieClip(zs,ss,sClip,v,name){
   const tb=bonesOf(zs),sb=bonesOf(ss),pairs=tb.list.filter(b=>ZMAP[b.name]&&sb.map[ZMAP[b.name]]).map(b=>[b,sb.map[ZMAP[b.name]]]);
   zs.updateMatrixWorld(true);ss.updateMatrixWorld(true);
@@ -263,6 +270,7 @@ function bakeZombieClip(zs,ss,sClip,v,name){
   for(const [t,s] of pairs){tBind.set(t,t.getWorldQuaternion(Q()));sBind.set(s,s.getWorldQuaternion(Q()));}
   const tBindPos=new Map();for(const b of tb.list)tBindPos.set(b,b.getWorldPosition(new THREE.Vector3()));
   const hipT=pairs[0][0],hipS=pairs[0][1];const hipTW=hipT.getWorldPosition(new THREE.Vector3()),hipSW=hipS.getWorldPosition(new THREE.Vector3());
+  const fL=tb.map['CC_Base_L_Foot_06'],fR=tb.map['CC_Base_R_Foot_021'],footY0=Math.min(fL.getWorldPosition(new THREE.Vector3()).y,fR.getWorldPosition(new THREE.Vector3()).y);
   const mixer=new THREE.AnimationMixer(ss);mixer.clipAction(sClip).play();
   const fps=30,n=Math.round(sClip.duration*fps),times=[],qv=new Map(pairs.map(([t])=>[t,[]])),hv=[];
   for(let k=0;k<n;k++){
@@ -272,10 +280,13 @@ function bakeZombieClip(zs,ss,sClip,v,name){
       _qa.premultiply(extraRot(t.name,v));
       if(v.leg!==undefined&&/_(Thigh|Calf|Foot|ToeBase)_/.test(t.name))_qa.slerp(tBind.get(t),1-v.leg);
       const am=/_(L|R)_(Upperarm|Forearm|Hand)_/.exec(t.name);if(am){const side=am[1]==='L'?1:-1,ph=k/n*Math.PI*2+(side>0?0:Math.PI);armPose(t,am[2],side,v,ph,tBind,tBindPos,_qa);}
+      const lm=/_(L|R)_(Thigh|Calf|Foot)_/.exec(t.name);if(lm)legPose(t,lm[2],lm[1],s,sb,tBind,tBindPos,_qa);
       if(t===hipT){s.getWorldPosition(_va).sub(hipSW);_va.x*=.6;_va.z=0;_vb.copy(hipTW).add(_va);t.position.copy(t.parent.worldToLocal(_vb));hv.push(t.position.x,t.position.y,t.position.z);}
       t.parent.updateMatrixWorld(true);t.parent.getWorldQuaternion(_qc).invert();t.quaternion.copy(_qc.multiply(_qa));t.updateMatrixWorld(true);
       qv.get(t).push(t.quaternion.x,t.quaternion.y,t.quaternion.z,t.quaternion.w);
     }
+    {const fy=Math.min(fL.getWorldPosition(new THREE.Vector3()).y,fR.getWorldPosition(new THREE.Vector3()).y),dy=footY0-fy;
+     if(Math.abs(dy)>1e-4){const w=hipT.getWorldPosition(new THREE.Vector3());w.y+=dy;hipT.position.copy(hipT.parent.worldToLocal(w));hv.splice(hv.length-3,3,hipT.position.x,hipT.position.y,hipT.position.z);hipT.updateMatrixWorld(true);}}
   }
   for(const [b,p,q] of rest){b.position.copy(p);b.quaternion.copy(q);}zs.updateMatrixWorld(true);
   const tracks=[new THREE.VectorKeyframeTrack(hipT.name+'.position',times,hv)];
@@ -368,8 +379,46 @@ function buildMan(){
   m.traverse(o=>{if(!o.isMesh)return;const one=x=>{const y=x.clone();if(/Skin_Head/.test(y.name))paintMan(y,'head');else if(/Skin_(Body|Arm|Leg)/.test(y.name))paintMan(y,'body');return y;};o.material=Array.isArray(o.material)?o.material.map(one):one(o.material);});
   mkMan(m);return m;
 }
+
+function bakeRPM(rs,ss,sClip,name){
+  rs.updateMatrixWorld(true);ss.updateMatrixWorld(true);
+  const pairs=[];rs.traverse(o=>{if(o.isBone){const s=ss.getObjectByName('mixamorig'+o.name);if(s)pairs.push([o,s]);}});
+  const rest=pairs.map(([t])=>[t,t.position.clone(),t.quaternion.clone()]),tBind=new Map(),sBind=new Map();
+  for(const [t,s] of pairs){tBind.set(t,t.getWorldQuaternion(new THREE.Quaternion()));sBind.set(s,s.getWorldQuaternion(new THREE.Quaternion()).invert());}
+  const hipT=pairs.find(([t])=>t.name==='Hips')[0],hipS=ss.getObjectByName('mixamorigHips'),hipTW=hipT.getWorldPosition(new THREE.Vector3()),hipSW=hipS.getWorldPosition(new THREE.Vector3());
+  const fL=rs.getObjectByName('LeftFoot'),fR=rs.getObjectByName('RightFoot'),fy=()=>Math.min(fL.getWorldPosition(new THREE.Vector3()).y,fR.getWorldPosition(new THREE.Vector3()).y),footY0=fy();
+  const mixer=new THREE.AnimationMixer(ss);mixer.clipAction(sClip).play();
+  const fps=30,n=Math.round(sClip.duration*fps),times=[],qv=new Map(pairs.map(([t])=>[t,[]])),hv=[],qa=new THREE.Quaternion(),qc=new THREE.Quaternion(),va=new THREE.Vector3(),sc=[];
+  for(let k=0;k<n;k++){
+    mixer.setTime(k/fps);ss.updateMatrixWorld(true);times.push(k/fps);
+    for(const [t,s] of pairs){
+      s.getWorldQuaternion(qa);qa.multiply(sBind.get(s)).multiply(tBind.get(t));
+      if(t===hipT){s.getWorldPosition(va).sub(hipSW);va.x*=.6;va.z=0;va.add(hipTW);t.position.copy(t.parent.worldToLocal(va));}
+      t.parent.updateMatrixWorld(true);t.parent.getWorldQuaternion(qc).invert();t.quaternion.copy(qc.multiply(qa));t.updateMatrixWorld(true);
+    }
+    const dy=footY0-fy();if(Math.abs(dy)>1e-4){hipT.getWorldPosition(va);va.y+=dy;hipT.position.copy(hipT.parent.worldToLocal(va));hipT.updateMatrixWorld(true);}
+    hv.push(hipT.position.x,hipT.position.y,hipT.position.z);
+    {const l=fL.getWorldPosition(new THREE.Vector3()),r=fR.getWorldPosition(new THREE.Vector3());sc.push(Math.abs(l.z-r.z)+5*Math.abs(l.y-r.y));}
+    for(const [t] of pairs)qv.get(t).push(t.quaternion.x,t.quaternion.y,t.quaternion.z,t.quaternion.w);
+  }
+  for(const [o,p,q] of rest){o.position.copy(p);o.quaternion.copy(q);}rs.updateMatrixWorld(true);
+  const tracks=[new THREE.VectorKeyframeTrack('Hips.position',times,hv)];
+  for(const [t] of pairs)tracks.push(new THREE.QuaternionKeyframeTrack(t.name+'.quaternion',times,qv.get(t)));
+  const cl=new THREE.AnimationClip(name,sClip.duration,tracks);cl.best=sc.indexOf(Math.min(...sc));return cl;
+}
+function freezeClip(c,i,name){return new THREE.AnimationClip(name,1,c.tracks.map(tr=>{const vs=tr.getValueSize(),v=Array.from(tr.values.slice(i*vs,(i+1)*vs));return new tr.constructor(tr.name,[0,1],[...v,...v]);}));}
+function dressRPM(m){
+  m.updateMatrixWorld(true);const hd=m.getObjectByName('Head'),hp=hd.getWorldPosition(new THREE.Vector3()),hm=new THREE.MeshStandardMaterial({color:0x2a1c13,roughness:.9,side:THREE.DoubleSide});
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(.112,24,16,0,Math.PI*2,0,1.55),hm);cap.scale.set(.95,1,1.08);cap.position.set(hp.x,hp.y+.1,hp.z-.012);cap.updateMatrixWorld(true);hd.attach(cap);
+  const bk=new THREE.Mesh(new THREE.SphereGeometry(.111,20,12,Math.PI/2+1.1,Math.PI*2-2.2,1.5,.7),hm);bk.scale.copy(cap.scale);bk.position.copy(cap.position);bk.updateMatrixWorld(true);hd.attach(bk);
+  m.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;const nm=o.material.name;
+    if(/Headwear/.test(nm))o.visible=false;
+    else if(/Outfit_Top/.test(nm)){o.material=o.material.clone();o.material.map=null;o.material.color.set(0x34505e);o.material.roughness=.95;o.material.metalness=0;}
+    else if(/Outfit_Bottom/.test(nm)){o.material=o.material.clone();o.material.map=null;o.material.color.set(0x2d3d57);o.material.roughness=.95;o.material.metalness=0;}
+    else if(/Footwear/.test(nm)){o.material=o.material.clone();o.material.map=null;o.material.color.set(0xd9d7d0);o.material.roughness=.9;o.material.metalness=0;}});
+}
 async function loadAssets(){
-  const [zg,sg]=await Promise.all([loader.loadAsync('../zombieland/models/zombie.glb'),loader.loadAsync('../zombieland/models/Soldier.glb')]);
+  const [zg,sg,rg]=await Promise.all([loader.loadAsync('../zombieland/models/zombie.glb'),loader.loadAsync('../zombieland/models/Soldier.glb'),loader.loadAsync('rpm.glb')]);A.rpm=rg.scene;
   A.zombie=zg.scene;A.soldier=sg.scene;A.sclips=Object.fromEntries(sg.animations.map(a=>[a.name,a]));
   prep(A.zombie,false);prep(A.soldier,false);
   const zb=bonesOf(A.zombie),sbn=bonesOf(A.soldier);
@@ -383,9 +432,9 @@ async function loadAssets(){
   A.gc={walk:bk(A.sclips.Walk,{lean:.26,tilt:.1,raise:0,bend:0,upDown:1.35,foDown:1.15,sway:.08},'GW'),
         run:bk(A.sclips.Run,{lean:.4,tilt:.14,raise:0,bend:0,upDown:1.1,foDown:.95,sway:.3},'GR'),
         idle:bk(A.sclips.Idle,{lean:.22,tilt:.1,raise:0,bend:0,upDown:1.4,foDown:1.2,sway:.02},'GI')};
-  A.pc={walk:bk(A.sclips.Walk,{lean:.04,tilt:0,raise:0,bend:0,upDown:1.38,foDown:1.15,sway:.6},'PW'),run:bk(A.sclips.Run,{lean:.16,tilt:0,raise:0,bend:0,upDown:1.2,foDown:.85,sway:.75},'PR'),idle:bk(A.sclips.Idle,{lean:.02,tilt:0,raise:0,bend:0,upDown:1.42,foDown:1.3,sway:.02},'PI')};
+  dressRPM(A.rpm);{const w=bakeRPM(A.rpm,A.soldier,A.sclips.Walk,'PW');A.pc={walk:w,run:bakeRPM(A.rpm,A.soldier,A.sclips.Run,'PR'),idle:freezeClip(w,w.best,'PI')};}
   A.soldier.rotation.y=0;A.soldier.updateMatrixWorld(true);
-  A.granny=buildGranny();A.man=buildMan();
+  A.granny=buildGranny();
 }
 function mkChar(src,clips,scale){
   const model=SkeletonUtils.clone(src),root=new THREE.Group();root.add(model);root.scale.setScalar(scale);
@@ -772,7 +821,7 @@ function tick(){requestAnimationFrame(tick);const n=performance.now();const dt=M
 async function boot(){
   buildNav();
   await loadAssets();
-  P.c=mkChar(A.man,A.pc,.97);P.blob=mkBlob(.5);
+  P.c=mkChar(A.rpm,A.pc,1);P.blob=mkBlob(.5);
   GR.c=mkChar(A.granny,A.gc,.94);GR.blob=mkBlob(.55);
   const seenM=new Set();for(const c of [P.c,GR.c])c.root.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m.color&&!seenM.has(m)){seenM.add(m);m.color.multiplyScalar(.7);}});
   G.code=[0,1,2].map(()=>Math.random()*10|0);setObj();
