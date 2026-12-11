@@ -57,12 +57,14 @@
 <div id="hp" class="hud"><div class="l">HEALTH</div><div class="b"><i id="hpb"></i></div></div>
 <div id="ammo" class="hud"><div id="shells"></div><div class="n"><span id="am">6</span><small> / <span id="rs">24</span></small></div></div>
 <div id="stick"><div id="knob"></div></div><div id="fireB" class="tb">FIRE</div><div id="relB" class="tb">RELOAD</div>
-<div id="title" class="ov" style="display:flex"><h1>ZOMBIE LAND</h1><p>The ferry never came back. The island is quiet, and it will not stay that way. You have a shotgun and a handful of shells.</p><button id="start">START</button><p class="keys" id="keysHelp">WASD MOVE &middot; MOUSE AIM &middot; CLICK FIRE &middot; R RELOAD &middot; SHIFT SPRINT</p></div>
+<div id="title" class="ov" style="display:flex"><h1>ZOMBIE LAND</h1><p>The ferry never came back. The island is quiet, and it will not stay that way. You have a shotgun and a handful of shells.</p><button id="start" disabled>LOADING...</button><p class="keys" style="font-size:12px!important">Zombie model by patromes (CC BY 4.0). Soldier by Mixamo via three.js examples.</p><p class="keys" id="keysHelp">WASD MOVE &middot; MOUSE AIM &middot; CLICK FIRE &middot; R RELOAD &middot; SHIFT SPRINT</p></div>
 <div id="pause" class="ov"><h1 style="font-size:clamp(34px,8vh,70px)">PAUSED</h1><button id="resume">CONTINUE</button></div>
 <div id="dead" class="ov"><h1>YOU DIED</h1><p id="deadP"></p><button id="again">TRY AGAIN</button></div>
 <script type="module">
 import * as THREE from 'three';
 import {mergeGeometries} from './BufferGeometryUtils.js';
+import {GLTFLoader} from './GLTFLoader.js';
+import * as SkeletonUtils from './SkeletonUtils.js';
 
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),lerp=(a,b,t)=>a+(b-a)*t,sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
@@ -255,70 +257,136 @@ function fence(len){const g=new THREE.Group();for(let i=0;i<=len;i++)g.add(bx(.1
   const cr=bx(1.2,1.2,1.2,MT.wood,0,.6,0);const g=new THREE.Group();g.add(cr);g.add(bx(1.1,1.1,1.1,MT.wood,1.3,.55,.4));place(g,6.5,-4,.5);colliders.push({x:6.8,z:-4,r:1.3});
 }
 
-/* ---------- characters ---------- */
-function part(geo,m,x,y,z,sx=1,sy=1,sz=1){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;return o;}
+/* ---------- characters (rigged GLB models) ---------- */
 const SPH=new THREE.SphereGeometry(1,16,12),BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,10);
-function limb(parent,m,w,len,d,x,y,z){const piv=new THREE.Group();piv.position.set(x,y,z);piv.add(part(BOX,m,0,-len/2,0,w,len,d));parent.add(piv);return piv;}
-
+function part(geo,m,x,y,z,sx=1,sy=1,sz=1){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;return o;}
+const loader=new GLTFLoader();
+const A={};
+const Q=()=>new THREE.Quaternion();
+const _qa=Q(),_qb=Q(),_qc=Q(),_va=new THREE.Vector3(),_vb=new THREE.Vector3(),_vc=new THREE.Vector3(),_vd=new THREE.Vector3();
+const bonesOf=root=>{const m={},l=[];root.traverse(o=>{if(o.isBone){m[o.name]=o;l.push(o);}});return {map:m,list:l};};
+function prep(root,shadow=true){root.traverse(o=>{if(o.isMesh){o.castShadow=shadow;o.receiveShadow=false;o.frustumCulled=false;const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if(m.roughness!==undefined)m.roughness=Math.max(m.roughness,.55);if(m.metalness!==undefined)m.metalness=Math.min(m.metalness,.35);m.envMapIntensity=.3;if(/Skin/.test(m.name)&&m.color)m.color.multiply(new THREE.Color(.82,.86,.82));}}});}
+function modelHeight(root,b,headName,toeNames){root.updateMatrixWorld(true);const h=b.map[headName].getWorldPosition(_va).y;let y=1e9;for(const n of toeNames)if(b.map[n])y=Math.min(y,b.map[n].getWorldPosition(_vb).y);return h-y;}
+const ZMAP=(()=>{const m={CC_Base_Hip_02:'mixamorigHips',CC_Base_Waist_033:'mixamorigSpine',CC_Base_Spine01_034:'mixamorigSpine1',CC_Base_Spine02_035:'mixamorigSpine2',CC_Base_NeckTwist01_036:'mixamorigNeck',CC_Base_Head_038:'mixamorigHead'};
+  const L={Clavicle:['049','Shoulder'],Upperarm:['050','Arm'],Forearm:['051','ForeArm'],Hand:['055','Hand'],Thigh:['04','UpLeg'],Calf:['05','Leg'],Foot:['06','Foot'],ToeBase:['08','ToeBase']};
+  const Rr={Clavicle:'077',Upperarm:'078',Forearm:'079',Hand:'083',Thigh:'018',Calf:'019',Foot:'021',ToeBase:'022'};
+  for(const k in L){m[`CC_Base_L_${k}_${L[k][0]}`]='mixamorigLeft'+L[k][1];m[`CC_Base_R_${k}_${Rr[k]}`]='mixamorigRight'+L[k][1];}
+  return m;})();
+const UPPER=new Set(['CC_Base_Spine01_034','CC_Base_Spine02_035','CC_Base_NeckTwist01_036','CC_Base_Head_038']);
+for(const k in ZMAP)if(/Clavicle|Upperarm|Forearm|Hand/.test(k))UPPER.add(k);
+function extraRot(name,v){
+  const e=new THREE.Euler(0,0,0);let rx=0,rz=0;
+  if(UPPER.has(name)){rx+=v.lean;}
+  if(/_Head_/.test(name)){rx+=-v.lean*.55;rz+=v.tilt;}
+  if(/Upperarm|Forearm|Hand/.test(name)){rx+=-v.raise;}
+  if(/Forearm|Hand/.test(name)){rx+=-v.bend;}
+  const q=Q().setFromEuler(e.set(rx,0,rz));return q;
+}
+function armPose(t,kind,side,v,ph,tBind,tBindPos,out){
+  const nm=t.name,find=n=>{for(const c of t.children)if(c.name.startsWith(n))return c;return null;};
+  if(kind==='Hand'){const fa=t.parent;const dq=fa.getWorldQuaternion(Q()).multiply(tBind.get(fa).clone().invert());out.copy(dq).multiply(tBind.get(t));return;}
+  const child=kind==='Upperarm'?find('CC_Base_'+(side>0?'L':'R')+'_Forearm'):find('CC_Base_'+(side>0?'L':'R')+'_Hand');
+  const down=(kind==='Upperarm'?v.upDown:v.foDown)+Math.sin(ph)*v.sway;
+  const want=new THREE.Vector3(side*(kind==='Upperarm'?.18:.06),-Math.sin(down),Math.cos(down)).normalize();
+  const bd=tBindPos.get(child).clone().sub(tBindPos.get(t)).normalize();
+  out.copy(tBind.get(t));out.premultiply(Q().setFromUnitVectors(bd,want));
+}
+function bakeZombieClip(zs,ss,sClip,v,name){
+  const tb=bonesOf(zs),sb=bonesOf(ss),pairs=tb.list.filter(b=>ZMAP[b.name]&&sb.map[ZMAP[b.name]]).map(b=>[b,sb.map[ZMAP[b.name]]]);
+  zs.updateMatrixWorld(true);ss.updateMatrixWorld(true);
+  const rest=tb.list.map(b=>[b,b.position.clone(),b.quaternion.clone()]);
+  const tBind=new Map(),sBind=new Map();
+  for(const [t,s] of pairs){tBind.set(t,t.getWorldQuaternion(Q()));sBind.set(s,s.getWorldQuaternion(Q()));}
+  const tBindPos=new Map();for(const b of tb.list)tBindPos.set(b,b.getWorldPosition(new THREE.Vector3()));
+  const hipT=pairs[0][0],hipS=pairs[0][1];const hipTW=hipT.getWorldPosition(new THREE.Vector3()),hipSW=hipS.getWorldPosition(new THREE.Vector3());
+  const mixer=new THREE.AnimationMixer(ss);mixer.clipAction(sClip).play();
+  const fps=30,n=Math.round(sClip.duration*fps),times=[],qv=new Map(pairs.map(([t])=>[t,[]])),hv=[];
+  for(let k=0;k<n;k++){
+    mixer.setTime(k/fps);ss.updateMatrixWorld(true);times.push(k/fps);
+    for(const [t,s] of pairs){
+      s.getWorldQuaternion(_qa);_qb.copy(sBind.get(s)).invert();_qa.multiply(_qb);_qa.multiply(tBind.get(t));
+      _qa.premultiply(extraRot(t.name,v));
+      const am=/_(L|R)_(Upperarm|Forearm|Hand)_/.exec(t.name);if(am){const side=am[1]==='L'?1:-1,ph=k/n*Math.PI*2+(side>0?0:Math.PI);armPose(t,am[2],side,v,ph,tBind,tBindPos,_qa);}
+      if(t===hipT){s.getWorldPosition(_va).sub(hipSW);_va.x*=.6;_va.z=0;_vb.copy(hipTW).add(_va);t.position.copy(t.parent.worldToLocal(_vb));hv.push(t.position.x,t.position.y,t.position.z);}
+      t.parent.updateMatrixWorld(true);t.parent.getWorldQuaternion(_qc).invert();t.quaternion.copy(_qc.multiply(_qa));t.updateMatrixWorld(true);
+      qv.get(t).push(t.quaternion.x,t.quaternion.y,t.quaternion.z,t.quaternion.w);
+    }
+  }
+  for(const [b,p,q] of rest){b.position.copy(p);b.quaternion.copy(q);}zs.updateMatrixWorld(true);
+  const tracks=[new THREE.VectorKeyframeTrack(hipT.name+'.position',times,hv)];
+  for(const [t] of pairs)tracks.push(new THREE.QuaternionKeyframeTrack(t.name+'.quaternion',times,qv.get(t)));
+  return new THREE.AnimationClip(name,sClip.duration,tracks);
+}
+async function loadAssets(){
+  const [zg,sg]=await Promise.all([loader.loadAsync('models/zombie.glb'),loader.loadAsync('models/Soldier.glb')]);
+  A.zombie=zg.scene;A.zroarClips=zg.animations;A.soldier=sg.scene;A.sclips=Object.fromEntries(sg.animations.map(a=>[a.name,a]));
+  prep(A.zombie);prep(A.soldier);
+  const zb=bonesOf(A.zombie),sbn=bonesOf(A.soldier);
+  A.zombie.updateMatrixWorld(true);
+  const zh=modelHeight(A.zombie,zb,'CC_Base_Head_038',['CC_Base_L_ToeBase_08','CC_Base_R_ToeBase_022'])+.2;
+  A.zombie.scale.multiplyScalar(1.8/zh);A.zombie.updateMatrixWorld(true);
+  const sh=modelHeight(A.soldier,sbn,'mixamorigHead',['mixamorigLeftToeBase','mixamorigRightToeBase'])+.2;
+  A.soldier.scale.multiplyScalar(1.8/sh);A.soldier.updateMatrixWorld(true);
+  A.soldier.rotation.y=Math.PI;A.soldier.updateMatrixWorld(true);
+  A.zclips=[bakeZombieClip(A.zombie,A.soldier,A.sclips.Walk,{lean:.34,tilt:.22,raise:0,bend:0,upDown:.55,foDown:.15,sway:.1},'ZA'),bakeZombieClip(A.zombie,A.soldier,A.sclips.Walk,{lean:.42,tilt:-.28,raise:0,bend:0,upDown:1.15,foDown:.7,sway:.14},'ZB')];
+  A.soldier.rotation.y=0;A.soldier.updateMatrixWorld(true);
+}
+function ik2(up,lo,hd,T,pole){
+  up.getWorldPosition(_va);lo.getWorldPosition(_vb);hd.getWorldPosition(_vc);
+  const L1=_va.distanceTo(_vb),L2=_vb.distanceTo(_vc);
+  _vd.copy(T).sub(_va);let d=_vd.length();_vd.divideScalar(d||1);
+  d=clamp(d,Math.abs(L1-L2)+.01,L1+L2-.005);
+  const aL=(L1*L1-L2*L2+d*d)/(2*d),h=Math.sqrt(Math.max(0,L1*L1-aL*aL));
+  const pr=pole.clone().addScaledVector(_vd,-pole.dot(_vd)).normalize();
+  const E=_va.clone().addScaledVector(_vd,aL).addScaledVector(pr,h);
+  aim(up,lo,E.clone().sub(_va).normalize());aim(lo,hd,T.clone().sub(E).normalize());
+}
+function aim(bone,child,dir){
+  bone.updateWorldMatrix(true,false);child.updateWorldMatrix(true,false);
+  bone.getWorldQuaternion(_qa);bone.getWorldPosition(_va);child.getWorldPosition(_vb);_vb.sub(_va).normalize();
+  _qb.setFromUnitVectors(_vb,dir);_qa.premultiply(_qb);bone.parent.getWorldQuaternion(_qc).invert();bone.quaternion.copy(_qc.multiply(_qa));bone.updateMatrixWorld(true);
+}
+function buildGun(){
+  const g=new THREE.Group(),steel=new THREE.MeshStandardMaterial({color:0x2a2d33,roughness:.35,metalness:.85}),wood=new THREE.MeshStandardMaterial({map:TX.wood,color:0xa87a4a,roughness:.6}),blue=new THREE.MeshStandardMaterial({color:0x14161a,roughness:.3,metalness:.9});
+  const add=(geo,m,x,y,z,sx=1,sy=1,sz=1,rx=0)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.x=rx;o.castShadow=true;g.add(o);return o;};
+  add(BOX,wood,0,-.045,-.0,.05,.1,.3,-.12);add(BOX,wood,0,-.1,.12,.042,.11,.05,.35);
+  add(BOX,steel,0,.0,.3,.055,.08,.3);add(BOX,blue,0,.04,.3,.03,.02,.2);
+  add(CYL,blue,0,.025,.66,.0155,.68,.0155).rotation.x=Math.PI/2;
+  add(CYL,steel,0,-.018,.62,.013,.5,.013).rotation.x=Math.PI/2;
+  add(CYL,steel,0,-.018,.9,.017,.03,.017).rotation.x=Math.PI/2;
+  add(SPH,steel,0,.05,1.0,.007,.007,.007);
+  const pump=new THREE.Group();pump.position.set(0,-.025,.56);g.add(pump);
+  const pm=new THREE.Mesh(BOX,wood);pm.scale.set(.052,.05,.26);pm.castShadow=true;pump.add(pm);
+  const gripR=new THREE.Object3D();gripR.position.set(.0,-.075,.14);g.add(gripR);
+  const gripL=new THREE.Object3D();gripL.position.set(.0,-.02,0);pump.add(gripL);
+  const muzzle=new THREE.Object3D();muzzle.position.set(0,.025,1.02);g.add(muzzle);
+  return {g,pump,gripR,gripL,muzzle};
+}
 function makePlayer(){
-  const root=new THREE.Group(),body=new THREE.Group();root.add(body);
-  const legs=[],arms=[];
-  for(const s of [-1,1]){const h=new THREE.Group();h.position.set(s*.13,.92,0);h.add(part(BOX,MT.pants,0,-.24,0,.2,.5,.22));
-    const k=new THREE.Group();k.position.set(0,-.48,0);k.add(part(BOX,MT.pants,0,-.22,0,.18,.46,.2));k.add(part(BOX,MT.boot,0,-.5,.05,.2,.14,.32));h.add(k);body.add(h);legs.push({h,k});}
-  body.add(part(BOX,MT.jacket,0,1.28,0,.6,.68,.38));
-  body.add(part(BOX,MT.jacket,0,.98,0,.58,.3,.36));
-  const hood=part(SPH,MT.jacket,0,1.74,-.04,.27,.24,.3);body.add(hood);
-  body.add(part(SPH,MT.jacket,0,1.62,-.2,.3,.2,.2));
-  body.add(part(BOX,mat({color:0x3d3a2c}),0,1.3,-.28,.42,.5,.2));
-  const roll=part(CYL,mat({color:0x554a35}),0,1.62,-.32,.1,.5,.1);roll.rotation.z=Math.PI/2;body.add(roll);
-  const aim=new THREE.Group();aim.position.set(0,1.5,0);body.add(aim);
-  const gun=new THREE.Group();gun.position.set(-.3,-.12,.3);gun.scale.setScalar(1.55);aim.add(gun);
-  const recv=part(BOX,MT.gun,0,0,0,.07,.1,.34);gun.add(recv);
-  const barrel=part(CYL,MT.gun,0,.035,.5,.022,.78,.022);barrel.rotation.x=Math.PI/2;gun.add(barrel);
-  const tube=part(CYL,MT.gun,0,-.02,.42,.018,.6,.018);tube.rotation.x=Math.PI/2;gun.add(tube);
-  const pump=part(BOX,MT.stock,0,-.03,.34,.065,.065,.24);gun.add(pump);
-  const stock=part(BOX,MT.stock,0,-.04,-.28,.06,.13,.34);stock.rotation.x=-.12;gun.add(stock);
-  gun.add(part(BOX,MT.stock,0,-.1,-.08,.045,.1,.06));
-  const muzzle=new THREE.Object3D();muzzle.position.set(0,.035,.9);gun.add(muzzle);
-  const rs=new THREE.Group();rs.position.set(.3,0,0);aim.add(rs);const ru=part(BOX,MT.jacket,0,-.0,.18,.15,.16,.42);ru.position.set(.0,-.08,.2);rs.add(ru);rs.rotation.y=0;rs.position.set(-.3,-.05,0);
-  const ls=new THREE.Group();ls.position.set(.3,-.05,0);aim.add(ls);ls.add(part(BOX,MT.jacket,0,-.1,.3,.14,.16,.6));ls.rotation.y=-.7;
-  aim.add(part(SPH,MT.skinP,-.3,-.2,.27,.05,.05,.05));aim.add(part(SPH,MT.skinP,-.3,-.15,.68,.05,.05,.05));
-  root.scale.setScalar(1);
-  return {root,body,legs,aim,gun,pump,muzzle,walk:0};
+  const model=SkeletonUtils.clone(A.soldier);model.rotation.y=Math.PI;const root=new THREE.Group();root.add(model);
+  const b=bonesOf(model).map,mixer=new THREE.AnimationMixer(model),acts={};
+  for(const n of ['Idle','Walk','Run']){acts[n]=mixer.clipAction(A.sclips[n]);acts[n].play();acts[n].setEffectiveWeight(n==='Idle'?1:0);}
+  const pivot=new THREE.Group();root.add(pivot);const gun=buildGun();pivot.add(gun.g);
+  return {root,model,mixer,acts,cur:'Idle',pivot,gun:gun.g,pump:gun.pump,gripR:gun.gripR,gripL:gun.gripL,muzzle:gun.muzzle,
+    rArm:b.mixamorigRightArm,rFore:b.mixamorigRightForeArm,rHand:b.mixamorigRightHand,lArm:b.mixamorigLeftArm,lFore:b.mixamorigLeftForeArm,lHand:b.mixamorigLeftHand,walk:0};
+}
+const POLE_R=new THREE.Vector3(),POLE_L=new THREE.Vector3(),TR=new THREE.Vector3(),TL=new THREE.Vector3();
+function poseGun(m){
+  m.pivot.position.set(-.1,1.4,.02-P.recoil*.07);m.pivot.rotation.set(-P.pitch*.9-P.recoil*.14-(P.reloading?.3:0),0,0);
+  const ph=P.pumpT>0?Math.sin((.9-P.pumpT)/.9*Math.PI):0;m.pump.position.z=.56-ph*.14*(P.pumpT>.15?1:0);
+  m.root.updateMatrixWorld(true);
+  m.gripR.getWorldPosition(TR);m.gripL.getWorldPosition(TL);
+  POLE_R.set(-.8,-1,-.35).applyQuaternion(m.root.quaternion);POLE_L.set(.55,-1,-.2).applyQuaternion(m.root.quaternion);
+  ik2(m.rArm,m.rFore,m.rHand,TR,POLE_R);ik2(m.lArm,m.lFore,m.lHand,TL,POLE_L);
 }
 let zvar=0;
 function makeZombie(){
-  const v=(zvar++)%3,root=new THREE.Group(),body=new THREE.Group();root.add(body);
-  const legs=[],arms=[];
-  const pm=MT.zpants[v],sm=MT.zshirt[v],km=MT.zskin[v];
-  for(const s of [-1,1]){const h=new THREE.Group();h.position.set(s*.12,.92,0);h.add(part(BOX,pm,0,-.24,0,.2,.5,.22));
-    const k=new THREE.Group();k.position.set(0,-.48,0);k.add(part(BOX,pm,0,-.22,0,.17,.46,.19));k.add(part(BOX,km,0,-.5,.05,.17,.07,.28));h.add(k);body.add(h);legs.push({h,k});}
-  const torso=new THREE.Group();torso.position.set(0,.95,0);body.add(torso);
-  torso.add(part(BOX,sm,0,.33,0,.5,.66,.27));
-  const neck=new THREE.Group();neck.position.set(0,.7,.04);torso.add(neck);
-  neck.add(part(SPH,km,0,.12,.03,.17,.2,.18));
-  neck.add(part(SPH,MT.dark,-.065,.15,.17,.035,.04,.03));neck.add(part(SPH,MT.dark,.065,.15,.17,.035,.04,.03));
-  neck.add(part(BOX,MT.dark,0,.03,.17,.07,.08,.03));
-  for(const s of [-1,1]){
-    const sh=new THREE.Group();sh.position.set(s*.32,.62,0);torso.add(sh);sh.add(part(BOX,sm,0,-.16,0,.13,.34,.13));
-    const el=new THREE.Group();el.position.set(0,-.33,0);sh.add(el);el.add(part(BOX,km,0,-.15,0,.11,.32,.11));el.add(part(SPH,MT.blood,0,-.33,0,.06,.07,.06));
-    arms.push({sh,el});}
-  const sc=R(.95,1.08);root.scale.setScalar(sc);
-  const z={root,body,torso,neck,legs,arms,sc,walk:R(0,6)};
-  z.armUp=R(.5,1.45);return z;
+  const model=SkeletonUtils.clone(A.zombie),root=new THREE.Group();root.add(model);
+  const mixer=new THREE.AnimationMixer(model),clip=A.zclips[(zvar++)%2],act=mixer.clipAction(clip);act.time=Math.random()*clip.duration;act.play();
+  const sc=R(.95,1.07);root.scale.setScalar(sc);
+  return {root,model,mixer,sc};
 }
-function animZombie(z,dt,moving,speed,atk){
-  z.walk+=dt*(moving?speed*5.2:0);const s=moving?Math.sin(z.walk):0,c=moving?Math.cos(z.walk):0;
-  z.legs[0].h.rotation.x=s*.6;z.legs[1].h.rotation.x=-s*.6;
-  z.legs[0].k.rotation.x=Math.max(0,-s)*.9;z.legs[1].k.rotation.x=Math.max(0,s)*.9;
-  z.torso.rotation.x=.32;z.torso.rotation.z=c*.07;z.torso.rotation.y=s*.12;
-  z.neck.rotation.x=.18+Math.sin(z.walk*.5)*.08;z.neck.rotation.z=Math.sin(z.walk*.7)*.18;
-  const raise=atk>0?lerp(z.armUp,1.75,Math.sin(clamp(atk,0,1)*Math.PI)):z.armUp;
-  z.arms[0].sh.rotation.x=-raise+s*.12;z.arms[1].sh.rotation.x=-raise-s*.12+.1;
-  z.arms[0].el.rotation.x=-.25;z.arms[1].el.rotation.x=-.4;
-  z.arms[0].sh.rotation.z=-.08;z.arms[1].sh.rotation.z=.08;
-  z.body.position.y=moving?Math.abs(c)*.04:0;
-}
+function animZombie(z,dt,moving,speed,atk){z.mixer.update(dt*(moving?clamp(speed*.55,.35,1.5):.2));}
 
 /* ---------- audio ---------- */
 let AC=null,master=null;
@@ -347,7 +415,6 @@ const P={x:0,z:0,y:0,yaw:0,pitch:.08,hp:100,speed:0,r:.42,mag:6,reserve:24,reloa
 const G={state:'title',t:0,wave:0,kills:0,toSpawn:0,spawnT:0,breakT:0,maxAlive:6,zombies:[],pickups:[],shake:0,hurtT:0,started:false};
 const keys={};let firing=false,locked=false,touchMode=false;
 
-P.model=makePlayer();level.add(P.model.root);
 
 function resetGame(){
   for(const z of G.zombies)level.remove(z.root);for(const p of G.pickups)level.remove(p.mesh);
@@ -469,11 +536,17 @@ function updateReload(dt){
 function resolve(e,r){
   for(const c of colliders){const dx=e.x-c.x,dz=e.z-c.z,m=c.r+r;if(dx*dx+dz*dz<m*m){const d=Math.sqrt(dx*dx+dz*dz)||.001,p=(m-d)/d;e.x+=dx*p;e.z+=dz*p;}}
 }
+function animPlayer(dt,fwd,sp){
+  const m=P.model,want=!P.moving?'Idle':sp>4.5?'Run':'Walk';
+  if(m.cur!==want){const a=m.acts[want],b=m.acts[m.cur];a.reset().setEffectiveWeight(1).play();a.crossFadeFrom(b,.25,false);m.cur=want;}
+  const dir=fwd<-.1?-1:1;m.acts.Walk.timeScale=dir*1.35;m.acts.Run.timeScale=dir*1.1;
+  m.mixer.update(dt);poseGun(m);
+}
 function updatePlayer(dt){
   let fwd=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),str=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
   if(!fwd&&!str){fwd=-joy.z;str=joy.x;}
   const l=Math.hypot(fwd,str);if(l>1){fwd/=l;str/=l;}
-  const sp=(keys.ShiftLeft||keys.ShiftRight?6.2:3.9)*(P.reloading?.85:1);P.moving=l>.08;
+  const sp=(keys.ShiftLeft||keys.ShiftRight?5.4:2.9)*(P.reloading?.85:1);P.moving=l>.08;
   if(P.moving){
     const sy=Math.sin(P.yaw),cy_=Math.cos(P.yaw),mx=(-sy*fwd+cy_*str)*sp*dt,mz=(-cy_*fwd-sy*str)*sp*dt;
     if(walkable(P.x+mx,P.z))P.x+=mx;if(walkable(P.x,P.z+mz))P.z+=mz;resolve(P,P.r);
@@ -481,13 +554,8 @@ function updatePlayer(dt){
   P.y=lerp(P.y,height(P.x,P.z),clamp(dt*14,0,1));
   const m=P.model;m.root.position.set(P.x,P.y,P.z);
   let d=P.yaw+Math.PI-m.root.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));m.root.rotation.y+=d*Math.min(1,dt*14);
-  m.walk+=dt*(P.moving?(sp>5?12:8.5):0);const s=P.moving?Math.sin(m.walk):0;
-  m.legs[0].h.rotation.x=s*.65;m.legs[1].h.rotation.x=-s*.65;m.legs[0].k.rotation.x=Math.max(0,-s)*.8;m.legs[1].k.rotation.x=Math.max(0,s)*.8;
-  m.body.position.y=P.moving?Math.abs(Math.cos(m.walk))*.045:0;
   P.recoil=Math.max(0,P.recoil-dt*5);P.pumpT=Math.max(0,P.pumpT-dt);
-  const pumpPhase=P.pumpT>0?Math.sin((.9-P.pumpT)/.9*Math.PI*2):0;
-  m.aim.rotation.x=-P.pitch*.85-P.recoil*.18-(P.reloading?.35:0);
-  m.gun.position.z=.3-P.recoil*.12;m.pump.position.z=.34+(P.pumpT>.3&&P.pumpT<.75?-.12:0);
+  animPlayer(dt,fwd,sp);
   if(firing)fire();
 }
 function updateZombies(dt){
@@ -541,7 +609,7 @@ function updateCamera(dt){
 function step(dt){
   G.t+=dt;
   if(G.state==='play'){updatePlayer(dt);updateReload(dt);updateWaves(dt);updatePickups(dt);}
-  else if(G.state==='title'){P.model.root.position.set(P.x,P.y,P.z);}
+  else if(G.state==='title'){P.model.root.position.set(P.x,P.y,P.z);P.model.root.rotation.y=P.yaw+Math.PI;P.model.mixer.update(dt);poseGun(P.model);}
   updateZombies(dt);updateParts(dt);
   for(let i=tracers.length-1;i>=0;i--){const t=tracers[i];t.t-=dt;if(t.t<=0){scene.remove(t.l);t.l.geometry.dispose();tracers.splice(i,1);}}
   if(flashT>0){flashT-=dt;if(flashT<=0)flashL.intensity=0;}
@@ -595,7 +663,8 @@ $('again').onclick=()=>{begin();};
 if('ontouchstart' in window&&matchMedia('(pointer:coarse)').matches)enableTouch();
 
 /* ---------- main loop ---------- */
-resetGame();G.state='title';
+await loadAssets();P.model=makePlayer();level.add(P.model.root);
+resetGame();G.state='title';$('start').disabled=false;$('start').textContent='START';
 let last=performance.now();
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(G.state!=='paused')step(dt);renderer.render(scene,camera);}
 requestAnimationFrame(loop);
