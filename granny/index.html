@@ -64,7 +64,7 @@
 <div id="note" class="modal"><div class="paper"><span id="noteT"></span><small>E / CLICK TO CLOSE</small></div></div>
 <div id="safe" class="modal"><div class="paper">SAFE<div class="d" id="dg"></div><button class="go" id="sgo">OPEN</button><small>ESC TO CLOSE</small></div></div>
 <div id="stick"><div id="knob"></div></div><div id="actB" class="tb">ACT</div><div id="runB" class="tb">RUN</div><div id="snB" class="tb">SNEAK</div>
-<div id="title" class="ov" style="display:flex"><h1>GRANNY'S HOUSE</h1><p>You woke up locked in. Granny walks the halls and hears everything. Find the three clues, crack the safe in the study, take the key and get out the front door.</p><button id="start" disabled>LOADING...</button><p class="keys" id="keysHelp">UP/DOWN (W/S) WALK FORWARD/BACK &middot; LEFT/RIGHT (A/D) TURN &middot; MOUSE LOOK &middot; E INTERACT / HIDE &middot; SHIFT RUN (LOUD) &middot; C SNEAK (QUIET) &middot; F FLASHLIGHT</p><p class="keys" style="font-size:12px!important">Granny: scanned model by patromes (CC BY 4.0). Player: Ready Player Me avatar via three.js examples. Animations: Mixamo via three.js examples.</p></div>
+<div id="title" class="ov" style="display:flex"><h1>GRANNY'S HOUSE</h1><p>You woke up locked in. Granny walks the halls and hears everything. Find the three clues, crack the safe in the study, take the key and get out the front door.</p><button id="start" disabled>LOADING...</button><p class="keys" id="keysHelp">UP/DOWN (W/S) WALK FORWARD/BACK &middot; LEFT/RIGHT (A/D) TURN &middot; MOUSE LOOK &middot; E INTERACT / HIDE &middot; SHIFT RUN (LOUD) &middot; C SNEAK (QUIET) &middot; F FLASHLIGHT</p><p class="keys" style="font-size:12px!important">Player and Granny: Ready Player Me avatar via three.js examples (re-dressed). Animations: Mixamo via three.js examples.</p></div>
 <div id="pause" class="ov"><h1 style="font-size:clamp(34px,8vh,70px)">PAUSED</h1><button id="resume">CONTINUE</button></div>
 <div id="dead" class="ov"><h1>CAUGHT</h1><p id="deadP">Granny found you.</p><button id="again">TRY AGAIN</button></div>
 <div id="win" class="ov"><h1 style="text-shadow:0 4px 0 #1b4a22,0 0 40px rgba(60,180,80,.35)">ESCAPED</h1><p id="winP"></p><button id="again2">PLAY AGAIN</button></div>
@@ -263,6 +263,7 @@ function legPose(t,kind,side,s,sb,tBind,tBindPos,out){
   out.copy(tBind.get(t));out.premultiply(Q().setFromUnitVectors(bd,want));
 }
 function bakeZombieClip(zs,ss,sClip,v,name){
+  restoreS(ss);
   const tb=bonesOf(zs),sb=bonesOf(ss),pairs=tb.list.filter(b=>ZMAP[b.name]&&sb.map[ZMAP[b.name]]).map(b=>[b,sb.map[ZMAP[b.name]]]);
   zs.updateMatrixWorld(true);ss.updateMatrixWorld(true);
   const rest=tb.list.map(b=>[b,b.position.clone(),b.quaternion.clone()]);
@@ -295,6 +296,8 @@ function bakeZombieClip(zs,ss,sClip,v,name){
 }
 
 const SRGB=THREE.SRGBColorSpace;
+let SREST=null;
+function restoreS(ss){if(!SREST)return;for(const [o,p,q,s] of SREST){o.position.copy(p);o.quaternion.copy(q);o.scale.copy(s);}ss.updateMatrixWorld(true);}
 function ctex(base,o={}){const s=256,c=cv(s,s),g=c.getContext('2d'),RR=(a,b)=>a+Math.random()*(b-a);g.fillStyle=base;g.fillRect(0,0,s,s);
   if(o.check){const n=o.check,w=s/n;g.fillStyle=o.c2;for(let i=0;i<n;i++)for(let j=0;j<n;j++)if((i+j)%2)g.fillRect(i*w,j*w,w,w);}
   for(let i=0;i<1800;i++){g.fillStyle=`rgba(${Math.random()<.5?'0,0,0':'255,255,255'},${Math.random()*.09})`;g.fillRect(Math.random()*s,Math.random()*s,2,2);}
@@ -381,6 +384,7 @@ function buildMan(){
 }
 
 function bakeRPM(rs,ss,sClip,name,swing=1,lean=0){
+  restoreS(ss);
   rs.updateMatrixWorld(true);ss.updateMatrixWorld(true);
   const pairs=[];rs.traverse(o=>{if(o.isBone){const s=ss.getObjectByName('mixamorig'+o.name);if(s)pairs.push([o,s]);}});
   const rest=pairs.map(([t])=>[t,t.position.clone(),t.quaternion.clone()]),tBind=new Map(),sBind=new Map();
@@ -389,7 +393,7 @@ function bakeRPM(rs,ss,sClip,name,swing=1,lean=0){
   const hipT=pairs.find(([t])=>t.name==='Hips')[0],hipS=ss.getObjectByName('mixamorigHips'),hipTW=hipT.getWorldPosition(new THREE.Vector3()),hipSW=hipS.getWorldPosition(new THREE.Vector3());
   const fL=rs.getObjectByName('LeftFoot'),fR=rs.getObjectByName('RightFoot'),fy=()=>Math.min(fL.getWorldPosition(new THREE.Vector3()).y,fR.getWorldPosition(new THREE.Vector3()).y),footY0=fy();
   const mixer=new THREE.AnimationMixer(ss);mixer.clipAction(sClip).play();
-  const fps=30,n=Math.round(sClip.duration*fps),times=[],qv=new Map(pairs.map(([t])=>[t,[]])),hv=[],qa=new THREE.Quaternion(),qc=new THREE.Quaternion(),va=new THREE.Vector3(),sc=[];
+  const fps=30,n=Math.round(sClip.duration*fps),times=[],qv=new Map(pairs.map(([t])=>[t,[]])),hv=[],qa=new THREE.Quaternion(),qc=new THREE.Quaternion(),va=new THREE.Vector3(),sc=[],cur=new Map();
   for(let k=0;k<n;k++){
     mixer.setTime(k/fps);ss.updateMatrixWorld(true);times.push(k/fps);
     for(const [t,s] of pairs){
@@ -397,8 +401,15 @@ function bakeRPM(rs,ss,sClip,name,swing=1,lean=0){
       if(lean&&/^Spine/.test(t.name))qa.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),lean));
       const lm=/^(Left|Right)(UpLeg|Leg|Foot)$/.exec(t.name);
       if(lm){const ct=pairs.find(([x])=>x.name===lm[1]+LC[lm[2]]);if(ct){const want=ct[1].getWorldPosition(new THREE.Vector3()).sub(s.getWorldPosition(new THREE.Vector3())).normalize(),bd=tPos.get(ct[0]).clone().sub(tPos.get(t)).normalize();if(lm[2]==='UpLeg')want.lerpVectors(bd,want,swing).normalize();qa.copy(tBind.get(t)).premultiply(new THREE.Quaternion().setFromUnitVectors(bd,want));}}
+      const am=/^(Left|Right)(Arm|ForeArm|Hand)$/.exec(t.name);
+      if(am){const nx={Arm:'ForeArm',ForeArm:'Hand',Hand:'HandMiddle1'}[am[2]],ct=pairs.find(([x])=>x.name===am[1]+nx);if(ct){const want=ct[1].getWorldPosition(new THREE.Vector3()).sub(s.getWorldPosition(new THREE.Vector3())).normalize(),bd=tPos.get(ct[0]).clone().sub(tPos.get(t)).normalize();
+        if(am[2]==='Arm')want.lerpVectors(bd.clone().setY(-1).normalize(),want,.85).normalize();
+        if(am[2]==='ForeArm')want.applyAxisAngle(new THREE.Vector3(1,0,0),-.3);
+        qa.copy(tBind.get(t)).premultiply(new THREE.Quaternion().setFromUnitVectors(bd,want));}}
+      const fm=/^(Left|Right)Hand(Thumb|Index|Middle|Ring|Pinky)[123]$/.exec(t.name);
+      if(fm){const h=pairs.find(([x])=>x.name===fm[1]+'Hand')[0];qa.copy(cur.get(h)).multiply(tBind.get(h).clone().invert()).multiply(tBind.get(t));}
       if(t===hipT){s.getWorldPosition(va).sub(hipSW);va.x*=.6;va.z=0;va.add(hipTW);t.position.copy(t.parent.worldToLocal(va));}
-      t.parent.updateMatrixWorld(true);t.parent.getWorldQuaternion(qc).invert();t.quaternion.copy(qc.multiply(qa));t.updateMatrixWorld(true);
+      t.parent.updateMatrixWorld(true);t.parent.getWorldQuaternion(qc).invert();t.quaternion.copy(qc.multiply(qa));t.updateMatrixWorld(true);cur.set(t,t.getWorldQuaternion(new THREE.Quaternion()));
     }
     const dy=footY0-fy();if(Math.abs(dy)>1e-4){hipT.getWorldPosition(va);va.y+=dy;hipT.position.copy(hipT.parent.worldToLocal(va));hipT.updateMatrixWorld(true);}
     hv.push(hipT.position.x,hipT.position.y,hipT.position.z);
@@ -421,8 +432,30 @@ function dressRPM(m){
     else if(/Outfit_Bottom/.test(nm)){o.material=o.material.clone();o.material.map=null;o.material.color.set(0x2d3d57);o.material.roughness=.95;o.material.metalness=0;}
     else if(/Footwear/.test(nm)){o.material=o.material.clone();o.material.map=null;o.material.color.set(0xd9d7d0);o.material.roughness=.9;o.material.metalness=0;}});
 }
+function dressGranny(m){
+  m.updateMatrixWorld(true);const hd=m.getObjectByName('Head');hd.scale.set(.93,1,.97);m.updateMatrixWorld(true);
+  const hp=hd.getWorldPosition(new THREE.Vector3()),W=n=>m.getObjectByName(n).getWorldPosition(new THREE.Vector3());
+  const hm=new THREE.MeshStandardMaterial({color:0x9d9da3,roughness:.95,side:THREE.DoubleSide}),add=(g,mat,x,y,z,sx=1,sy=1,sz=1,par=hd)=>{const o=new THREE.Mesh(g,mat);o.scale.set(sx,sy,sz);o.position.set(hp.x+x,hp.y+y,hp.z+z);o.updateMatrixWorld(true);par.attach(o);return o;};
+  add(new THREE.SphereGeometry(.113,24,16,0,Math.PI*2,0,1.6),hm,0,.1,-.014,.97,1,1.1);
+  add(new THREE.SphereGeometry(.1,16,12),hm,0,.02,-.065,1.05,1.35,.62);
+  add(new THREE.SphereGeometry(.05,14,10),hm,0,.17,-.085);
+  const gm=new THREE.MeshStandardMaterial({color:0x2a2528,roughness:.5,metalness:.4});
+  for(const n of['LeftEye','RightEye']){const e=W(n);const o=new THREE.Mesh(new THREE.TorusGeometry(.03,.0035,8,24),gm);o.position.set(e.x,e.y,e.z+.022);o.updateMatrixWorld(true);hd.attach(o);}
+  add(new THREE.BoxGeometry(.03,.004,.004),gm,0,.0,.1);
+  m.traverse(o=>{if(!o.isMesh)return;o.frustumCulled=false;const nm=o.material.name;
+    if(/Headwear|Beard/.test(nm))o.visible=false;
+    else if(/Skin/.test(nm)){o.material=o.material.clone();o.material.color.set(0xe6cfc4);}
+    else if(/Outfit_Top/.test(nm)){o.material=o.material.clone();o.material.map=null;o.material.color.set(0x7a5870);o.material.roughness=.95;o.material.metalness=0;}
+    else if(/Outfit_Bottom/.test(nm)){o.material=o.material.clone();o.material.map=null;o.material.color.set(0x3b3038);o.material.roughness=.95;o.material.metalness=0;}
+    else if(/Footwear/.test(nm)){o.material=o.material.clone();o.material.map=null;o.material.color.set(0x2a2220);o.material.roughness=.9;o.material.metalness=0;}});
+  const hips=m.getObjectByName('Hips'),hw=hips.getWorldPosition(new THREE.Vector3());
+  const sk=new THREE.Mesh(new THREE.CylinderGeometry(.17,.29,.55,24,1,true),new THREE.MeshStandardMaterial({color:0x4b3844,roughness:1,side:THREE.DoubleSide}));
+  sk.position.set(hw.x,hw.y-.2,hw.z);sk.updateMatrixWorld(true);hips.attach(sk);
+  const rh=W('RightHand'),bat=new THREE.Mesh(new THREE.CylinderGeometry(.045,.025,.75,10),new THREE.MeshStandardMaterial({color:0x6b4a2b,roughness:.8}));
+  bat.geometry.translate(0,.25,0);bat.position.copy(rh);bat.rotation.x=3.94;bat.updateMatrixWorld(true);m.getObjectByName('RightHand').attach(bat);
+}
 async function loadAssets(){
-  const [zg,sg,rg]=await Promise.all([loader.loadAsync('../zombieland/models/zombie.glb'),loader.loadAsync('../zombieland/models/Soldier.glb'),loader.loadAsync('rpm.glb')]);A.rpm=rg.scene;
+  const [zg,sg,rg,rg2]=await Promise.all([loader.loadAsync('../zombieland/models/zombie.glb'),loader.loadAsync('../zombieland/models/Soldier.glb'),loader.loadAsync('rpm.glb'),loader.loadAsync('rpm.glb')]);A.rpm=rg.scene;A.rpmG=rg2.scene;
   A.zombie=zg.scene;A.soldier=sg.scene;A.sclips=Object.fromEntries(sg.animations.map(a=>[a.name,a]));
   prep(A.zombie,false);prep(A.soldier,false);
   const zb=bonesOf(A.zombie),sbn=bonesOf(A.soldier);
@@ -431,12 +464,14 @@ async function loadAssets(){
   A.zombie.scale.multiplyScalar(1.8/zh);A.zombie.updateMatrixWorld(true);
   const sh=modelHeight(A.soldier,sbn,'mixamorigHead',['mixamorigLeftToeBase','mixamorigRightToeBase'])+.2;
   A.soldier.scale.multiplyScalar(1.8/sh);A.soldier.updateMatrixWorld(true);
+  SREST=[];A.soldier.traverse(o=>{if(o.isBone)SREST.push([o,o.position.clone(),o.quaternion.clone(),o.scale.clone()]);});
   A.soldier.rotation.y=Math.PI;A.soldier.updateMatrixWorld(true);
   const bk=(c,v,n)=>bakeZombieClip(A.zombie,A.soldier,c,v,n);
   A.gc={walk:bk(A.sclips.Walk,{lean:.26,tilt:.1,raise:0,bend:0,upDown:1.35,foDown:1.15,sway:.08},'GW'),
         run:bk(A.sclips.Run,{lean:.4,tilt:.14,raise:0,bend:0,upDown:1.1,foDown:.95,sway:.3},'GR'),
         idle:bk(A.sclips.Idle,{lean:.22,tilt:.1,raise:0,bend:0,upDown:1.4,foDown:1.2,sway:.02},'GI')};
-  dressRPM(A.rpm);{const w=bakeRPM(A.rpm,A.soldier,A.sclips.Walk,'PW',.85,.08);A.pc={walk:w,run:bakeRPM(A.rpm,A.soldier,A.sclips.Run,'PR',.9,.06),idle:freezeClip(w,w.best,'PI')};}
+  dressRPM(A.rpm);{const w=bakeRPM(A.rpm,A.soldier,A.sclips.Walk,'PW',1.0,.03);A.pc={walk:w,run:bakeRPM(A.rpm,A.soldier,A.sclips.Run,'PR',.9,.06),idle:freezeClip(w,w.best,'PI')};}
+  dressGranny(A.rpmG);{const w=bakeRPM(A.rpmG,A.soldier,A.sclips.Walk,'GW2',.95,.28);A.gc2={walk:w,run:bakeRPM(A.rpmG,A.soldier,A.sclips.Run,'GR2',.85,.32),idle:freezeClip(w,w.best,'GI2')};}
   A.soldier.rotation.y=0;A.soldier.updateMatrixWorld(true);
   A.granny=buildGranny();
 }
@@ -825,8 +860,8 @@ function tick(){requestAnimationFrame(tick);const n=performance.now();const dt=M
 async function boot(){
   buildNav();
   await loadAssets();
-  P.c=mkChar(A.rpm,A.pc,1,{w:1.5,r:2.8});P.blob=mkBlob(.5);
-  GR.c=mkChar(A.granny,A.gc,.94,{w:1.66,r:2.84});GR.blob=mkBlob(.55);
+  P.c=mkChar(A.rpm,A.pc,1,{w:1.62,r:2.5});P.blob=mkBlob(.5);
+  GR.c=mkChar(A.rpmG,A.gc2,.94,{w:1.2,r:2.1});GR.blob=mkBlob(.55);
   const seenM=new Set();for(const c of [P.c,GR.c])c.root.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m.color&&!seenM.has(m)){seenM.add(m);m.color.multiplyScalar(.7);}});
   G.code=[0,1,2].map(()=>Math.random()*10|0);setObj();
   const b=$('start');b.disabled=false;b.textContent='START';
