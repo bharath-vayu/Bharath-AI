@@ -319,16 +319,16 @@ function mkGran(root){
   root.updateMatrixWorld(true);const B=bonesOf(root).map,UP=new THREE.Vector3(0,1,0);
   const V=n=>B[n].getWorldPosition(new THREE.Vector3()),put=(bone,m)=>{m.updateMatrixWorld(true);B[bone].attach(m);return m;};
   const HIP='CC_Base_Hip_02',WA='CC_Base_Waist_033',S1='CC_Base_Spine01_034',S2='CC_Base_Spine02_035',NK='CC_Base_NeckTwist01_036',HD='CC_Base_Head_038';
-  const N=s=>({UA:`CC_Base_${s}_Upperarm_${s==='L'?'050':'078'}`,FA:`CC_Base_${s}_Forearm_${s==='L'?'051':'079'}`,HA:`CC_Base_${s}_Hand_${s==='L'?'055':'083'}`,CA:`CC_Base_${s}_Calf_${s==='L'?'05':'019'}`,FO:`CC_Base_${s}_Foot_${s==='L'?'06':'021'}`,TO:`CC_Base_${s}_ToeBase_${s==='L'?'08':'022'}`});
+  const N=s=>({TH:`CC_Base_${s}_Thigh_${s==='L'?'04':'018'}`,UA:`CC_Base_${s}_Upperarm_${s==='L'?'050':'078'}`,FA:`CC_Base_${s}_Forearm_${s==='L'?'051':'079'}`,HA:`CC_Base_${s}_Hand_${s==='L'?'055':'083'}`,CA:`CC_Base_${s}_Calf_${s==='L'?'05':'019'}`,FO:`CC_Base_${s}_Foot_${s==='L'?'06':'021'}`,TO:`CC_Base_${s}_ToeBase_${s==='L'?'08':'022'}`});
   const L=N('L'),Rt=N('R');
   const seg=(a,b,r0,r1,mat,host,o={})=>{const pa=V(a),pb=V(b),d=pb.clone().sub(pa),len=d.length()+(o.ext||0);const g=new THREE.CylinderGeometry(r1,r0,len,14,1,!!o.open);g.translate(0,len/2,0);const m=new THREE.Mesh(g,mat);m.position.copy(pa).addScaledVector(d.clone().normalize(),-(o.back||0));m.quaternion.setFromUnitVectors(UP,d.clone().normalize());if(o.sx)m.scale.set(o.sx,1,o.sz||o.sx);return put(host||a,m);};
   root.traverse(o=>{if(o.isMesh&&/Boxers/.test(Array.isArray(o.material)?o.material[0].name:o.material.name))o.visible=false;});
   const cardi=cm('#5e4d55',{blood:3,dirt:12,tear:5}),dress=cm('#3c3a4c',{check:7,c2:'#34324a',blood:3,dirt:16,tear:6}),stock=cm('#8c8478',{dirt:8,blood:2}),shoe=cm('#16120f',{dirt:4,blood:0});
-  seg(WA,S2,.165,.2,cardi,S1,{sx:1.12,sz:.8,ext:.03});seg(S2,NK,.2,.1,cardi,S2,{sx:1.45,sz:.82,ext:.02});
+  seg(HIP,S2,.2,.235,cardi,S1,{sx:1.12,sz:.9,ext:.03});seg(S2,NK,.235,.12,cardi,S2,{sx:1.45,sz:.95,ext:.02});
   for(const q of [L,Rt]){seg(q.UA,q.FA,.075,.063,cardi,q.UA,{back:.03,ext:.03});seg(q.FA,q.HA,.063,.05,cardi,q.FA,{ext:.02});
-    seg(q.CA,q.FO,.07,.052,stock,q.CA,{ext:.02});seg(q.FO,q.TO,.06,.05,shoe,q.FO,{ext:.07,back:.03});}
-  const wp=V(WA),hip=V(HIP),yb=V(L.FO).y+.2,len=wp.y+.02-yb;
-  const sk=new THREE.Mesh(new THREE.CylinderGeometry(.2,.31,len,22,1,true),dress);sk.position.set(hip.x,yb+len/2,hip.z);put(HIP,sk);
+    seg(q.TH,q.CA,.135,.108,dress,q.TH,{ext:.03});seg(q.CA,q.FO,.108,.08,dress,q.CA,{ext:.04});seg(q.FO,q.TO,.06,.05,shoe,q.FO,{ext:.07,back:.03});}
+  const wp=V(WA),hip=V(HIP),yb=hip.y-.3,len=wp.y+.02-yb;
+  const sk=new THREE.Mesh(new THREE.CylinderGeometry(.2,.28,len,22,1,true),dress);sk.position.set(hip.x,yb+len/2,hip.z);put(HIP,sk);
   const hp=V(HD);
   const hairM=new THREE.MeshStandardMaterial({color:0xc4c2bc,roughness:.95,side:THREE.DoubleSide});
   const scarfM=cm('#5a3d45',{check:6,c2:'#4c3139',dirt:8,blood:1}),shawlM=cm('#4a3a45',{dirt:14,blood:3,tear:4});
@@ -380,10 +380,11 @@ function buildMan(){
   mkMan(m);return m;
 }
 
-function bakeRPM(rs,ss,sClip,name){
+function bakeRPM(rs,ss,sClip,name,swing=1,lean=0){
   rs.updateMatrixWorld(true);ss.updateMatrixWorld(true);
   const pairs=[];rs.traverse(o=>{if(o.isBone){const s=ss.getObjectByName('mixamorig'+o.name);if(s)pairs.push([o,s]);}});
   const rest=pairs.map(([t])=>[t,t.position.clone(),t.quaternion.clone()]),tBind=new Map(),sBind=new Map();
+  const tPos=new Map(pairs.map(([t])=>[t,t.getWorldPosition(new THREE.Vector3())])),LC={UpLeg:'Leg',Leg:'Foot',Foot:'ToeBase'};
   for(const [t,s] of pairs){tBind.set(t,t.getWorldQuaternion(new THREE.Quaternion()));sBind.set(s,s.getWorldQuaternion(new THREE.Quaternion()).invert());}
   const hipT=pairs.find(([t])=>t.name==='Hips')[0],hipS=ss.getObjectByName('mixamorigHips'),hipTW=hipT.getWorldPosition(new THREE.Vector3()),hipSW=hipS.getWorldPosition(new THREE.Vector3());
   const fL=rs.getObjectByName('LeftFoot'),fR=rs.getObjectByName('RightFoot'),fy=()=>Math.min(fL.getWorldPosition(new THREE.Vector3()).y,fR.getWorldPosition(new THREE.Vector3()).y),footY0=fy();
@@ -393,6 +394,9 @@ function bakeRPM(rs,ss,sClip,name){
     mixer.setTime(k/fps);ss.updateMatrixWorld(true);times.push(k/fps);
     for(const [t,s] of pairs){
       s.getWorldQuaternion(qa);qa.multiply(sBind.get(s)).multiply(tBind.get(t));
+      if(lean&&/^Spine/.test(t.name))qa.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),lean));
+      const lm=/^(Left|Right)(UpLeg|Leg|Foot)$/.exec(t.name);
+      if(lm){const ct=pairs.find(([x])=>x.name===lm[1]+LC[lm[2]]);if(ct){const want=ct[1].getWorldPosition(new THREE.Vector3()).sub(s.getWorldPosition(new THREE.Vector3())).normalize(),bd=tPos.get(ct[0]).clone().sub(tPos.get(t)).normalize();if(lm[2]==='UpLeg')want.lerpVectors(bd,want,swing).normalize();qa.copy(tBind.get(t)).premultiply(new THREE.Quaternion().setFromUnitVectors(bd,want));}}
       if(t===hipT){s.getWorldPosition(va).sub(hipSW);va.x*=.6;va.z=0;va.add(hipTW);t.position.copy(t.parent.worldToLocal(va));}
       t.parent.updateMatrixWorld(true);t.parent.getWorldQuaternion(qc).invert();t.quaternion.copy(qc.multiply(qa));t.updateMatrixWorld(true);
     }
@@ -432,21 +436,21 @@ async function loadAssets(){
   A.gc={walk:bk(A.sclips.Walk,{lean:.26,tilt:.1,raise:0,bend:0,upDown:1.35,foDown:1.15,sway:.08},'GW'),
         run:bk(A.sclips.Run,{lean:.4,tilt:.14,raise:0,bend:0,upDown:1.1,foDown:.95,sway:.3},'GR'),
         idle:bk(A.sclips.Idle,{lean:.22,tilt:.1,raise:0,bend:0,upDown:1.4,foDown:1.2,sway:.02},'GI')};
-  dressRPM(A.rpm);{const w=bakeRPM(A.rpm,A.soldier,A.sclips.Walk,'PW');A.pc={walk:w,run:bakeRPM(A.rpm,A.soldier,A.sclips.Run,'PR'),idle:freezeClip(w,w.best,'PI')};}
+  dressRPM(A.rpm);{const w=bakeRPM(A.rpm,A.soldier,A.sclips.Walk,'PW',.85,.08);A.pc={walk:w,run:bakeRPM(A.rpm,A.soldier,A.sclips.Run,'PR',.9,.06),idle:freezeClip(w,w.best,'PI')};}
   A.soldier.rotation.y=0;A.soldier.updateMatrixWorld(true);
   A.granny=buildGranny();
 }
-function mkChar(src,clips,scale){
+function mkChar(src,clips,scale,nat){
   const model=SkeletonUtils.clone(src),root=new THREE.Group();root.add(model);root.scale.setScalar(scale);
   const mixer=new THREE.AnimationMixer(model),act={};
   for(const k in clips){const a=mixer.clipAction(clips[k]);a.play();a.setEffectiveWeight(k==='idle'?1:0);act[k]=a;}
-  scene.add(root);return {root,model,mixer,act,w:{idle:1,walk:0,run:0}};
+  scene.add(root);return {root,model,mixer,act,nat,w:{idle:1,walk:0,run:0}};
 }
 function animChar(c,dt,speed,run,dir=1){
   const sp=speed,tg={idle:sp<.15?1:0,walk:(sp>=.15&&!run)?1:0,run:(sp>=.15&&run)?1:0};
   for(const k in tg){c.w[k]=lerp(c.w[k],tg[k],1-Math.exp(-9*dt));c.act[k].setEffectiveWeight(c.w[k]);}
-  if(c.act.walk)c.act.walk.setEffectiveTimeScale(dir*Math.max(.3,sp/2.15));
-  if(c.act.run)c.act.run.setEffectiveTimeScale(Math.max(.5,sp/4.4));
+  if(c.act.walk)c.act.walk.setEffectiveTimeScale(dir*Math.max(.3,sp/c.nat.w));
+  if(c.act.run)c.act.run.setEffectiveTimeScale(Math.max(.5,sp/c.nat.r));
   c.mixer.update(dt);
 }
 const blobTex=(()=>{const c=cv(64,64),g=c.getContext('2d'),gr=g.createRadialGradient(32,32,2,32,32,32);gr.addColorStop(0,'rgba(0,0,0,.65)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c);})();
@@ -662,7 +666,7 @@ function updGranny(dt){
   const st=GR.state;
   if(st==='patrol'){
     if(GR.wait>0){GR.wait-=dt;gLook(dt);if(GR.wait<=0&&!nextPatrol())GR.wait=1.5;}
-    else if(moveG(dt,1.75)){GR.wait=1.5+Math.random()*2.2;}
+    else if(moveG(dt,1.65)){GR.wait=1.5+Math.random()*2.2;}
   }else if(st==='investigate'){
     if(moveG(dt,2.05)){GR.state='look';GR.look=3.2;GR.base=0;GR.after='patrol';}
   }else if(st==='look'){
@@ -683,7 +687,7 @@ function updGranny(dt){
   }
   if(st==='patrol'||st==='look'){voiceT-=dt;if(voiceT<=0){voiceT=9+Math.random()*9;granSay(st==='look'?'look':'patrol');}}
   if(st!=='chase'&&st!=='catch'){GR.humT-=dt;if(GR.humT<=0){GR.humT=.6+Math.random()*.15;humNote(GR.x,GR.z);}}
-  if(st!=='catch'){GR.stepD+=GR.sp*dt;if(GR.stepD>.95){GR.stepD=0;sfxStep(GR.x,GR.z,true);}}
+  if(st!=='catch'){GR.stepD+=GR.sp*dt;if(GR.stepD>.8){GR.stepD=0;sfxStep(GR.x,GR.z,true);}}
   const fear=clamp(1-(dP-1.5)/11,0,1)*(GR.state==='patrol'&&dP>9?0:1);
   GR.hb-=dt;if(fear>.12&&GR.hb<=0){GR.hb=lerp(1.2,.42,fear);sfxHeart(.35+fear*.65);}
   $('chase').style.opacity=GR.state==='chase'?1:clamp(GR.alert*.7+fear*.25,0,.8);
@@ -751,11 +755,11 @@ function updPlayer(dt){
   if(run)P.stamina=Math.max(0,P.stamina-dt*.2);else P.stamina=Math.min(1,P.stamina+dt*.13);
   if(P.stamina<=.02)P.tired=true;if(P.tired&&P.stamina>.3)P.tired=false;
   P.face-=tt*(run?1.9:2.5)*dt;P.back=back;
-  const tsp=moving?(back?1.15:run?3.9:sneak?1.0:1.95)*Math.abs(mm):0;P.sp=lerp(P.sp,tsp,1-Math.exp(-9*dt));
+  const tsp=moving?(back?1.0:run?3.6:sneak?.85:1.5)*Math.abs(mm):0;P.sp=lerp(P.sp,tsp,1-Math.exp(-9*dt));
   P.mode=moving?(run?'run':sneak?'sneak':'walk'):'idle';
   if(P.camFree>0)P.camFree-=dt;else P.cy=angStep(P.cy,P.face+Math.PI,(moving||Math.abs(tt)>.1?3.4:.9)*dt);
   if(P.sp>.02){const s=back?-1:1,dx=Math.sin(P.face)*s,dz=Math.cos(P.face)*s;collide(P.x+dx*P.sp*dt,P.z+dz*P.sp*dt,.3,false);P.x=CR.x;P.z=CR.z;}
-  P.stepD+=P.sp*dt;const stride=run?1.55:sneak?.85:1.1;
+  P.stepD+=P.sp*dt;const stride=run?1.7:sneak?.6:.8;
   if(P.stepD>stride){P.stepD=0;if(!(sneak&&Math.random()<.6))sfxStep(P.x,P.z,false);makeNoise(P.x,P.z+.001,run?9:sneak?1.6:4.5);}
   const tg=P.mode==='run'?1:P.mode==='walk'?.4:P.mode==='sneak'?.1:0;P.noiseLvl=P.noiseLvl>tg?Math.max(tg,P.noiseLvl-dt*1.2):P.noiseLvl;
 }
@@ -821,8 +825,8 @@ function tick(){requestAnimationFrame(tick);const n=performance.now();const dt=M
 async function boot(){
   buildNav();
   await loadAssets();
-  P.c=mkChar(A.rpm,A.pc,1);P.blob=mkBlob(.5);
-  GR.c=mkChar(A.granny,A.gc,.94);GR.blob=mkBlob(.55);
+  P.c=mkChar(A.rpm,A.pc,1,{w:1.5,r:3.6});P.blob=mkBlob(.5);
+  GR.c=mkChar(A.granny,A.gc,.94,{w:1.66,r:3.3});GR.blob=mkBlob(.55);
   const seenM=new Set();for(const c of [P.c,GR.c])c.root.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m.color&&!seenM.has(m)){seenM.add(m);m.color.multiplyScalar(.7);}});
   G.code=[0,1,2].map(()=>Math.random()*10|0);setObj();
   const b=$('start');b.disabled=false;b.textContent='START';
