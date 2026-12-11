@@ -11,6 +11,7 @@ index.html              the hub page (list of tools)
 transcriber/            Transcriber, browser edition (index.html, app.js, stt-worker.js, icon.svg)
 test/check.mjs          headless smoke test (layout + all four exports)
 fuseyard/               Fuse Yard, 3D bomber game (three.js, one test level)
+zombieland/             Zombie Land, third-person island survival (three.js, intro build)
 ```
 
 ## Publish (one time, 5 minutes)
