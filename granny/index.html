@@ -825,8 +825,8 @@ function tick(){requestAnimationFrame(tick);const n=performance.now();const dt=M
 async function boot(){
   buildNav();
   await loadAssets();
-  P.c=mkChar(A.rpm,A.pc,1,{w:1.5,r:3.6});P.blob=mkBlob(.5);
-  GR.c=mkChar(A.granny,A.gc,.94,{w:1.66,r:3.3});GR.blob=mkBlob(.55);
+  P.c=mkChar(A.rpm,A.pc,1,{w:1.5,r:2.8});P.blob=mkBlob(.5);
+  GR.c=mkChar(A.granny,A.gc,.94,{w:1.66,r:2.84});GR.blob=mkBlob(.55);
   const seenM=new Set();for(const c of [P.c,GR.c])c.root.traverse(o=>{if(!o.isMesh)return;for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m.color&&!seenM.has(m)){seenM.add(m);m.color.multiplyScalar(.7);}});
   G.code=[0,1,2].map(()=>Math.random()*10|0);setObj();
   const b=$('start');b.disabled=false;b.textContent='START';
